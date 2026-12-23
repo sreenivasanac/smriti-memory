@@ -1,0 +1,17 @@
+# Python
+.venv/
+**/__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+
+# Local config & secrets
+.env*
+!.env.example
+*.pem
+
+# Harness run artifacts
+.t3/harness/runs/
+.t3/harness/follow-ups.json

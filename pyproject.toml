@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "smriti-memory"
+version = "0.1.0"
+description = "Local-first personal intent and context memory MCP server"
+readme = "README.md"
+requires-python = ">=3.11"
+license = {text = "MIT"}
+dependencies = []
+
+[dependency-groups]
+dev = ["pytest>=7.4"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["smriti_memory*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

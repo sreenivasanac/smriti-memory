@@ -1,0 +1,39 @@
+{
+  "harness": "full",
+  "models": "default",
+  "deploy": false,
+  "roles": {
+    "test": {
+      "instanceId": "antigravity",
+      "model": "gemini-4-neon",
+      "options": [{ "id": "thought_level", "value": "high" }]
+    },
+    "risk": {
+      "instanceId": "antigravity",
+      "model": "gemini-4-neon",
+      "options": [{ "id": "thought_level", "value": "medium" }]
+    },
+    "review2": {
+      "instanceId": "claudeAgent",
+      "model": "claude-fable-5-2",
+      "options": [{ "id": "effort", "value": "medium" }]
+    }
+  },
+  "stages": {
+    "triage": false,
+    "clarify": false,
+    "decisions": true,
+    "planCheck": true,
+    "planApproval": false,
+    "design": false,
+    "build": true,
+    "simplify": true,
+    "coderabbit": true,
+    "polish": false,
+    "verify": false,
+    "memory": true,
+    "pr": true,
+    "merge": true,
+    "deploy": false
+  }
+}
