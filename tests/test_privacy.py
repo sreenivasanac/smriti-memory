@@ -23,7 +23,11 @@ SECRETS = {
     "npm-token": ["npm" + "_" + AN[:36]],
     "jwt": ["eyJ" + AN[:20] + "." + "eyJ" + AN[:20] + "." + AN[:20]],
     "private-key": ["-----BEGIN " + "OPENSSH PRIVATE KEY-----\nabc\ndef\n-----END OPENSSH PRIVATE KEY-----"],
-    "assigned-secret": ["pass" + "word: hunter2hunter2", "OPENAI_API" + "_KEY=abcd1234efgh", 'to' + 'ken = "abcd1234efgh"'],
+    "assigned-secret": [
+        "pass" + "word: hunter2hunter2",
+        "OPENAI_API" + "_KEY=abcd1234efgh",
+        "to" + 'ken = "abcd1234efgh"',
+    ],
     "card-number": [
         "4111 1111 1111 1111",
         "4111-1111-1111-1111",

@@ -19,7 +19,7 @@ _BULLET = re.compile(r"[-*+](?:\s+|$)")
 # Our own metadata: a comment holding nothing but known keys.
 _META = re.compile(r"[ \t]*<!--((?:\s+(?:id:[\w-]+|since:[\w-]+|src:[\w-]+|sensitive))+)\s*-->", re.I)
 # Any comment naming "sensitive" hides the fact: when an owner's tag is unusual, hiding is the safe reading.
-_SENSITIVE = re.compile(r"<!--[^>]*\bsensitive\b[^>]*-->", re.I)
+SENSITIVE_TAG = re.compile(r"<!--[^>]*\bsensitive\b[^>]*-->", re.I)
 _CANONICAL = {name.lower(): name for name in (*SECTIONS, NOTES)}
 
 
@@ -80,7 +80,7 @@ def _make_fact(section: str, raw: str, start: int, end: int) -> Fact | None:
         id=keys.get("id", derived),
         text=text,
         since=keys.get("since", "unknown"),
-        sensitive=bool(_SENSITIVE.search(raw)),
+        sensitive=bool(SENSITIVE_TAG.search(raw)),
         start=start,
         end=end,
     )

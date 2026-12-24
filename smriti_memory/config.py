@@ -16,9 +16,7 @@ SECTIONS = ("Identity", "Goals", "Active AI Projects", "High-Level Interests", "
 NOTES = "Notes"
 NOTES_HINT = "Yours. Tools never change anything below this heading."
 
-PROFILE_TEMPLATE = (
-    "# Profile\n\n" + "".join(f"## {name}\n\n" for name in SECTIONS) + f"## {NOTES}\n{NOTES_HINT}\n"
-)
+PROFILE_TEMPLATE = "# Profile\n\n" + "".join(f"## {name}\n\n" for name in SECTIONS) + f"## {NOTES}\n{NOTES_HINT}\n"
 HISTORY_TEMPLATE = "# History\n\nFacts that were replaced, oldest first.\n\n"
 GITIGNORE = ".lock\n*.tmp\n.obsidian/\n.DS_Store\n"
 
