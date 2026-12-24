@@ -15,3 +15,8 @@ dist/
 # Harness run artifacts
 .t3/harness/runs/
 .t3/harness/follow-ups.json
+
+# Personal memory files never belong in this repo
+profile.md
+history.md
+.hypothesis/

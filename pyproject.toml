@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68", "wheel"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,11 +8,16 @@ version = "0.1.0"
 description = "Local-first personal intent and context memory MCP server"
 readme = "README.md"
 requires-python = ">=3.11"
-license = {text = "MIT"}
-dependencies = []
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = ["mcp>=2.4.1,<3"]
+
+[project.scripts]
+smriti = "smriti_memory.cli:main"
+smriti-mcp = "smriti_memory.server:main"
 
 [dependency-groups]
-dev = ["pytest>=7.4"]
+dev = ["hypothesis>=6", "pytest>=9"]
 
 [tool.setuptools.packages.find]
 where = ["."]
