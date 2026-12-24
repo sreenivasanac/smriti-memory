@@ -23,7 +23,7 @@ def _init() -> None:
 def _seed(source: str, dry_run: bool) -> None:
     try:
         data = sys.stdin.buffer.read() if source == "-" else Path(source).read_bytes()
-        draft = data.decode("utf-8")
+        draft = data.decode("utf-8-sig")  # some editors save a byte order mark
     except OSError as error:
         raise store.SmritiError(f"Cannot read the draft {source}: {error.strerror}") from None
     except UnicodeDecodeError:

@@ -20,7 +20,7 @@ _BULLET = re.compile(r"^[-*+](?:\s+|$)")
 # stays part of the text, where redaction sees it.
 _META = re.compile(r"[ \t]*<!--((?:\s+(?:(?:id|since|src):[\w-]{1,12}|sensitive))+)\s*-->", re.I)
 # Any comment naming "sensitive" hides the fact: when an owner's tag is unusual, hiding is the safe reading.
-SENSITIVE_TAG = re.compile(r"<!--[^>]*\bsensitive\b[^>]*-->", re.I)
+_SENSITIVE = re.compile(r"\bsensitive\b", re.I)
 _CANONICAL = {name.lower(): name for name in (*SECTIONS, NOTES)}
 
 
@@ -57,6 +57,16 @@ def split_lines(text: str) -> list[str]:
     return re.findall(r"[^\n]*\n|[^\n]+", text)
 
 
+def has_sensitive_tag(text: str) -> bool:
+    """True for a comment naming "sensitive". It runs to its "-->", so a ">" inside ("budget > 100") does not end it."""
+    start = text.find("<!--")
+    while start >= 0 and (end := text.find("-->", start + 4)) >= 0:
+        if _SENSITIVE.search(text, start + 4, end):
+            return True
+        start = text.find("<!--", end + 3)
+    return False
+
+
 def without_meta(raw: str) -> str:
     return _META.sub("", raw).replace("\r\n", "\n").rstrip()
 
@@ -91,7 +101,7 @@ def _make_fact(section: str, raw: str, start: int, end: int) -> Fact | None:
         id=keys.get("id", derived),
         text=text,
         since=keys.get("since", "unknown"),
-        sensitive=bool(SENSITIVE_TAG.search(raw)),
+        sensitive=has_sensitive_tag(raw),
         start=start,
         end=end,
     )

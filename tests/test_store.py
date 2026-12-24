@@ -542,3 +542,44 @@ def test_bad_draft_saves_nothing_and_names_the_line(memory, draft, problem):
         store.seed(draft)
     assert FAKE_KEY not in str(error.value)
     assert (memory / "profile.md").read_bytes() == before
+
+
+# --- gaps CodeRabbit found on the first pull request -----------------------------------------------------------
+
+
+def test_notes_hide_a_whole_item_like_the_fact_sections_do(memory):
+    put(
+        memory,
+        "## Notes\n- Plan <!-- sensitive: over > 100 -->\n  the detail\n\n  more detail\n- Open\n  open detail\n"
+        "- Parent\n  Call 415-555-0100\n",
+    )
+    notes = store.read_profile("Notes")
+    assert (notes.content, notes.sensitive_withheld) == ("- Open\n  open detail", 2)
+    assert "more detail" in store.read_profile("Notes", include_sensitive=True).content
+
+
+@pytest.mark.parametrize("name", ["..gitignore.ab_12cd3.tmp", ".profile.md.ab_12cd3.tmp", ".history.md.ab_12cd3.tmp"])
+def test_a_first_run_after_a_killed_one_cleans_up_and_works(home, name):
+    home.mkdir()
+    (home / name).write_text("half")
+    store.init()
+    assert (home / "profile.md").is_file() and not (home / name).exists()
+
+
+def test_a_hand_edit_that_lands_during_the_save_is_kept(memory, monkeypatch):
+    old = store.write_fact("Eats chicken", "Identity").active_lines[0].id
+    append, edits = store._append_history, []
+
+    def edit_meanwhile(home, entries):
+        append(home, entries)
+        if not edits:
+            edits.append(1)
+            with (home / "profile.md").open("a") as file:
+                file.write("typed by hand\n")
+
+    monkeypatch.setattr(store, "_append_history", edit_meanwhile)
+    done = store.write_fact("Strict vegetarian", "Identity", supersedes=[old])
+    assert texts(done) == ["Strict vegetarian"]
+    assert (memory / "profile.md").read_text().endswith("typed by hand\n")
+    assert (memory / "history.md").read_text().count("- Eats chicken") == 1
+    assert not list(memory.glob(".*.tmp"))

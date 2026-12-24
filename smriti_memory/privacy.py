@@ -46,14 +46,15 @@ _CARDS = [
     (re.compile(r"62"), (16, 17, 18, 19)),  # UnionPay
 ]
 _MAX_CARD_DIGITS = 19
+_MAX_PHONE_DIGITS = 15  # with the country code (E.164)
 
 _CONTACT_RULES = [
     # Email. "git@host" is an SSH remote, not a person.
     re.compile(r"(?<![\w.+-])(?!git@)[\w.+-]{1,64}@(?:[\w-]{1,63}\.){1,8}[A-Za-z]{2,}"),
     # International phone: "+", then 8 to 15 digits with usual separators.
     re.compile(r"(?<![\w+])\+[1-9](?:[ ().-]{0,2}[0-9]){7,14}(?![0-9])"),
-    # North American phone, with one separator used throughout.
-    re.compile(r"(?<![\w.,-])(?:\([0-9]{3}\)[ -]?[0-9]{3}[ .-]|[0-9]{3}([ .-])[0-9]{3}\1)[0-9]{4}(?![\w-])"),
+    # North American phone, with one separator used throughout and an optional leading 1.
+    re.compile(r"(?<![\w.,-])(?:1[ .-]?)?(?:\([0-9]{3}\)[ -]?[0-9]{3}[ .-]|[0-9]{3}([ .-])[0-9]{3}\1)[0-9]{4}(?![\w-])"),
     # US Social Security number.
     re.compile(r"(?<![\w.-])(?!000|666|9)[0-9]{3}-[0-9]{2}-[0-9]{4}(?![\w-])"),
 ]
@@ -89,6 +90,8 @@ def _card_spans(text: str) -> Iterator[tuple[int, int]]:
                 digits += text[group_start:end]
                 if len(digits) > _MAX_CARD_DIGITS:
                     break
+                if text[start - 1 : start] == "+" and len(digits) <= _MAX_PHONE_DIGITS:
+                    continue  # an international phone number: a contact detail, not a secret
                 if _is_card(digits):
                     yield start, end
 

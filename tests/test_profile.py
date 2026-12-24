@@ -65,7 +65,7 @@ def test_hand_typed_id_survives_edits_elsewhere():
     assert before == after
 
 
-@pytest.mark.parametrize("tag", ["<!-- sensitive -->", "<!-- Sensitive -->", "<!-- very sensitive, hide -->"])
+@pytest.mark.parametrize("tag", ["<!-- sensitive -->", "<!-- Sensitive -->", "<!-- very sensitive, hide -->", "<!-- sensitive: budget > 100 -->"])
 def test_owner_can_tag_a_line_sensitive_by_hand(tag):
     fact = profile.parse(f"## Goals\n- Plan {tag}\n").facts[0]
     assert fact.sensitive

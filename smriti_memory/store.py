@@ -23,6 +23,8 @@ from .profile import Fact
 
 # Entries that may exist before the first init. Anything else means the folder is used for something else.
 _OWN_ENTRIES = {config.LOCK_FILE, ".git", ".gitignore", ".obsidian", ".DS_Store", HISTORY_FILE}
+# A temporary file of _atomic_write, left behind by a write that was killed.
+_LEFTOVER = re.compile(rf"\.(?:{'|'.join(map(re.escape, ('.gitignore', PROFILE_FILE, HISTORY_FILE)))})\.\w+\.tmp")
 _WITHHELD = "[sensitive: withheld]"
 
 
@@ -104,14 +106,21 @@ def _os_errors(home: Path) -> Iterator[None]:
         raise SmritiError(f"Cannot use the memory folder {home}: {error.strerror or 'input/output error'}") from error
 
 
-def _atomic_write(path: Path, data: bytes) -> None:
-    """Replace the file in one step, so a reader or a crash sees either the old file or the new one."""
+def _atomic_write(path: Path, data: bytes, expected: bytes | None = None) -> bool:
+    """Replace the file in one step, so a reader or a crash sees either the old file or the new one.
+
+    With `expected`, the file is left alone and False returned when it no longer holds those bytes. Editors ignore the
+    lock, so that is checked last, once the slow part (writing and syncing the new file) is done.
+    """
     handle, temp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")  # mode 600
     try:
         with os.fdopen(handle, "wb") as file:
             file.write(data)
             file.flush()
             os.fsync(file.fileno())
+        if expected is not None and path.read_bytes() != expected:
+            Path(temp).unlink()
+            return False
         os.replace(temp, path)
     except BaseException:
         Path(temp).unlink(missing_ok=True)
@@ -121,6 +130,7 @@ def _atomic_write(path: Path, data: bytes) -> None:
         os.fsync(folder)
     finally:
         os.close(folder)
+    return True
 
 
 @contextmanager
@@ -142,8 +152,9 @@ def _locked(home: Path) -> Iterator[None]:
                         "Memory is busy: another write holds the lock. Nothing saved; try again."
                     ) from None
                 time.sleep(0.02)
-        for leftover in home.glob(".*.md.*.tmp"):  # from a write that was killed; no other writer is running now
-            leftover.unlink(missing_ok=True)
+        for entry in list(home.iterdir()):
+            if _LEFTOVER.fullmatch(entry.name):  # no other writer is running now
+                entry.unlink(missing_ok=True)
         yield
     finally:
         os.close(handle)  # also releases the lock
@@ -254,7 +265,7 @@ def _apply(home: Path, decide: Callable[[str], _Change | None]) -> tuple[str, bo
     """Run `decide` on the current profile under the lock and save its change.
 
     Returns the profile text now on disk, whether it was committed, and warnings.
-    Editors ignore the lock, so the file is compared again just before saving and `decide` re-runs if it moved.
+    Editors ignore the lock, so the file is compared again as it is replaced and `decide` re-runs if it moved.
     history.md is written first: a crash in between then repeats a fact there rather than losing it.
     """
     path = home / PROFILE_FILE
@@ -265,16 +276,17 @@ def _apply(home: Path, decide: Callable[[str], _Change | None]) -> tuple[str, bo
             if change is None:
                 return _decode(before, path), False, []
             _commit(home, "Edits made by hand")  # its warnings, if any, come up again in the commit below
-            if path.read_bytes() == before:
+            if path.read_bytes() != before:
+                continue
+            data = change.text.encode()
+            if len(data) > config.MAX_PROFILE_BYTES:
+                raise SmritiError(f"{path} would grow past {config.MAX_PROFILE_BYTES} bytes. Nothing saved.")
+            if change.retired:
+                _append_history(home, change.retired)
+            if _atomic_write(path, data, expected=before):
                 break
         else:
             raise SmritiError("profile.md keeps changing in another program. Nothing saved; try again.")
-        data = change.text.encode()
-        if len(data) > config.MAX_PROFILE_BYTES:
-            raise SmritiError(f"{path} would grow past {config.MAX_PROFILE_BYTES} bytes. Nothing saved.")
-        if change.retired:
-            _append_history(home, change.retired)
-        _atomic_write(path, data)
         warnings = _commit(home, change.message)
         return change.text, not warnings, warnings
 
@@ -324,9 +336,18 @@ def read_profile(section: str | None = None, include_sensitive: bool = False) ->
     notes = visible[parsed.notes + 1 :]
 
     if section == NOTES:
-        private = [bool(profile.SENSITIVE_TAG.search(n)) or privacy.has_contact_details(n) for n in notes]
+        # An item is a line and the indented lines below it, as in the fact sections; one match hides all of it.
+        items: list[list[int]] = []
+        for index, line in enumerate(notes):
+            if line.strip() and not (line[0] in " \t" and items):
+                items.append([])
+            if line.strip():
+                items[-1].append(index)
+        joined = ["".join(notes[index] for index in item) for item in items]
+        private = [profile.has_sensitive_tag(text) or privacy.has_contact_details(text) for text in joined]
         withheld = 0 if include_sensitive else sum(private)
-        shown = [line for line, hide in zip(notes, private, strict=True) if include_sensitive or not hide]
+        hidden_lines = {index for item, hide in zip(items, private, strict=True) if hide for index in item}
+        shown = [line for index, line in enumerate(notes) if include_sensitive or index not in hidden_lines]
         content = "".join(shown).replace("\r\n", "\n").strip("\n")
     else:
         sections = [section] if section else SECTIONS
@@ -499,7 +520,7 @@ def _check_location(home: Path) -> None:
         if (parent / ".git").exists():
             raise SmritiError(f"{home} is inside the git repository {parent}. Memory must stay out of other repos.")
     if home.is_dir() and not (home / PROFILE_FILE).exists():
-        if any(entry.name not in _OWN_ENTRIES for entry in home.iterdir()):
+        if any(entry.name not in _OWN_ENTRIES and not _LEFTOVER.fullmatch(entry.name) for entry in home.iterdir()):
             raise SmritiError(f"{home} already holds other files. Choose an empty folder in {config.HOME_ENV}.")
 
 

@@ -67,6 +67,7 @@ def test_secret_is_found_and_removed(rule, value):
         "Secret: he likes tea",
         "Released 2026-12-23, version 2.14.4",
         "- Fact <!-- id:f411111 since:2026-12-23 src:agent -->",
+        "Call +49 1512 3456787",  # a phone number that passes the card checksum
     ],
 )
 def test_ordinary_text_is_not_a_secret(text):
@@ -82,6 +83,10 @@ def test_ordinary_text_is_not_a_secret(text):
         "Call (415) 555-0100",
         "Call 415.555.0100",
         "Call +1 415 555 0100",
+        "Call 1-415-555-0100",
+        "Call 1.415.555.0100",
+        "Call 1 (415) 555-0100",
+        "Call +49 1512 3456787",  # passes the card checksum
         "Call +44 20 7946 0958",
         "Call +919876543210",
         "SSN 123-45-6789",
