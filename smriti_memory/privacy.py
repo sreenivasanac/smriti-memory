@@ -46,7 +46,9 @@ _CARDS = [
     (re.compile(r"62"), (16, 17, 18, 19)),  # UnionPay
 ]
 _MAX_CARD_DIGITS = 19
-_MAX_PHONE_DIGITS = 15  # with the country code (E.164)
+# Up to this length a number written as "+..." is read as a phone. Real ones that start like a card are this short; the
+# 14 to 19 digit cards stay blocked with a "+" too.
+_MAX_PHONE_DIGITS = 13
 
 # International phone: "+", then 8 to 15 digits with usual separators.
 _INTERNATIONAL_PHONE = re.compile(r"(?<![\w+])\+[1-9](?:[ ().-]{0,2}[0-9]){7,14}(?![0-9])")
@@ -83,7 +85,7 @@ def _is_card(digits: str) -> bool:
 
 def _card_spans(text: str) -> Iterator[tuple[int, int]]:
     """Try every digit group as the start, so "order 12 4111 1111 ..." is still caught."""
-    # Only what the phone rule matches is spared, so digits are always either removed here or tagged sensitive there.
+    # Only what the phone rule matches is spared, so what is not removed here is tagged sensitive there.
     phones = {match.start() + 1 for match in _INTERNATIONAL_PHONE.finditer(text)}
     for run in _DIGIT_GROUPS.finditer(text):
         groups = [(m.start() + run.start(), m.end() + run.start()) for m in re.finditer(r"[0-9]+", run[0])]

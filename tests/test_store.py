@@ -583,3 +583,18 @@ def test_a_hand_edit_that_lands_during_the_save_is_kept(memory, monkeypatch):
     assert (memory / "profile.md").read_text().endswith("typed by hand\n")
     assert (memory / "history.md").read_text().count("- Eats chicken") == 1
     assert not list(memory.glob(".*.tmp"))
+
+
+def test_a_failed_attempt_leaves_no_retirement_in_history(memory, monkeypatch):
+    old = store.write_fact("Eats chicken", "Identity").active_lines[0].id
+    append = store._append_history
+
+    def same_edit_by_hand(home, entries):
+        append(home, entries)
+        path = home / "profile.md"
+        path.write_text(path.read_text().replace("Eats chicken", "Strict vegetarian"))
+
+    monkeypatch.setattr(store, "_append_history", same_edit_by_hand)
+    done = store.write_fact("Strict vegetarian", "Identity", supersedes=[old])
+    assert (done.status, texts(done)) == ("unchanged", ["Strict vegetarian"])
+    assert "Eats chicken" not in (memory / "history.md").read_text()

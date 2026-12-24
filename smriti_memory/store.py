@@ -281,10 +281,13 @@ def _apply(home: Path, decide: Callable[[str], _Change | None]) -> tuple[str, bo
             data = change.text.encode()
             if len(data) > config.MAX_PROFILE_BYTES:
                 raise SmritiError(f"{path} would grow past {config.MAX_PROFILE_BYTES} bytes. Nothing saved.")
+            history = _history_text(home)
             if change.retired:
                 _append_history(home, change.retired)
             if _atomic_write(path, data, expected=before):
                 break
+            if change.retired:  # nothing was retired after all
+                _atomic_write(home / HISTORY_FILE, history.encode("utf-8", "surrogateescape"))
         else:
             raise SmritiError("profile.md keeps changing in another program. Nothing saved; try again.")
         warnings = _commit(home, change.message)
