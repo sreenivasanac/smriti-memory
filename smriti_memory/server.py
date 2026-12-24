@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Annotated, Literal
 
 from mcp.server.mcpserver import MCPServer
@@ -27,6 +29,15 @@ Replies carry local file paths: offer them when the person wants to see or edit 
 server = MCPServer("smriti-memory", instructions=INSTRUCTIONS, log_level="WARNING")
 
 
+@contextmanager
+def _tool_errors() -> Iterator[None]:
+    """Show our own errors to the caller. The SDK hides the text of any other exception."""
+    try:
+        yield
+    except store.SmritiError as error:
+        raise ToolError(str(error)) from None
+
+
 @server.tool(
     title="Read memory",
     annotations=ToolAnnotations(read_only_hint=True, idempotent_hint=True, open_world_hint=False),
@@ -42,10 +53,8 @@ def memory_read(
     Returns the content, a profile_hash that changes when a fact changes, and the local path of the file.
     sensitive_withheld says how many sensitive lines were left out. tokens_estimate is for the whole profile.
     """
-    try:
+    with _tool_errors():
         return store.read_profile(section, include_sensitive)
-    except store.SmritiError as error:
-        raise ToolError(str(error)) from None
 
 
 @server.tool(
@@ -76,10 +85,8 @@ def memory_write(
     "strict vegetarian"). Never use keep_both to get past a contradiction.
     Text with an API key, password or card number is refused. The person's own Notes are never changed.
     """
-    try:
+    with _tool_errors():
         return store.write_fact(text, section, supersedes, keep_both, sensitive, include_sensitive)
-    except store.SmritiError as error:
-        raise ToolError(str(error)) from None
 
 
 @server.tool(
@@ -88,10 +95,8 @@ def memory_write(
 )
 def memory_list() -> ListResult:
     """List the memory files with their local paths, hashes, token estimates and modified times. No contents."""
-    try:
+    with _tool_errors():
         return store.list_files()
-    except store.SmritiError as error:
-        raise ToolError(str(error)) from None
 
 
 def main() -> None:

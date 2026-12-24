@@ -5,7 +5,6 @@ from __future__ import annotations
 import fcntl
 import hashlib
 import os
-import re
 import secrets
 import tempfile
 import time
@@ -276,16 +275,20 @@ def _apply(home: Path, decide: Callable[[str], _Change | None]) -> tuple[str, bo
         return change.text, not warnings, warnings
 
 
-def _append_history(home: Path, entries: list[str]) -> None:
+def _history_text(home: Path) -> str:
     path = home / HISTORY_FILE
-    text = path.read_bytes().decode("utf-8", "surrogateescape") if path.is_file() else config.HISTORY_TEMPLATE
+    return path.read_bytes().decode("utf-8", "surrogateescape") if path.is_file() else config.HISTORY_TEMPLATE
+
+
+def _append_history(home: Path, entries: list[str]) -> None:
+    text = _history_text(home)
     if text and not text.endswith("\n"):
         text += "\n"
     for entry in entries:
         # Up to "by:" an entry says which fact was retired and when. It is already there after a crash and a retry.
         if entry.rpartition(" by:")[0] not in text:
             text += entry + "\n"
-    _atomic_write(path, text.encode("utf-8", "surrogateescape"))
+    _atomic_write(home / HISTORY_FILE, text.encode("utf-8", "surrogateescape"))
 
 
 def _history_entry(fact: Fact, visible: list[str], replaced_by: str) -> str:
@@ -341,7 +344,7 @@ def _clean_fact(text: str) -> str:
     text = text.strip()
     if any(unicodedata.category(char) in ("Cc", "Cs", "Zl", "Zp") for char in text):
         raise SmritiError("A fact must be one line without control characters. Nothing saved.")
-    text = re.sub(r"^[-*+](\s+|$)", "", text)
+    text = profile.without_bullet(text)
     if not text or len(text) > config.MAX_FACT_CHARS:
         raise SmritiError(f"A fact must have 1 to {config.MAX_FACT_CHARS} characters. Nothing saved.")
     if "<!--" in text or "-->" in text:
@@ -362,11 +365,6 @@ def _new_id(taken: str) -> str:
 def _fact_line(text: str, fact_id: str, source: str, sensitive: bool) -> str:
     tag = " sensitive" if sensitive else ""
     return f"- {text} <!-- id:{fact_id} since:{date.today()} src:{source}{tag} -->"
-
-
-def _history_text(home: Path) -> str:
-    path = home / HISTORY_FILE
-    return path.read_bytes().decode("utf-8", "replace") if path.is_file() else ""
 
 
 def write_fact(
@@ -394,8 +392,9 @@ def write_fact(
         if replaced - {line.id for line in active}:
             raise SmritiError(f"supersedes names an id that is not active in {section}. Nothing saved.")
         # Superseding a line with a respelling of itself ("iphone" to "iPhone") is a correction, not a repeat.
+        key = profile.match_key(fact)
         same = next(
-            (a for a in active if a.text == fact or (a.id not in replaced and profile.same_text(a.text, fact))), None
+            (a for a in active if a.text == fact or (a.id not in replaced and profile.match_key(a.text) == key)), None
         )
         retire = [line for line in active if line.id in replaced and line is not same]
         if same is None and active and not replaced and not keep_both:
@@ -521,7 +520,7 @@ def _check_draft(draft: str) -> list[Fact]:
             problems.append(f"{where}: {error}")
         if privacy.has_contact_details(fact.text):
             problems.append(f"{where}: contains contact details (email, phone or SSN).")
-        key = (fact.section, " ".join(fact.text.split()).casefold())
+        key = (fact.section, profile.match_key(fact.text))
         if key in seen:
             problems.append(f"{where}: repeats an earlier fact.")
         seen.add(key)

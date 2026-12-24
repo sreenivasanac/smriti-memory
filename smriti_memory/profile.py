@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from .config import NOTES, SECTIONS
 
 _HEADING = re.compile(r" {0,3}##[ \t]+(.+?)[ \t]*#*[ \t]*")
-_BULLET = re.compile(r"[-*+](?:\s+|$)")
+_BULLET = re.compile(r"^[-*+](?:\s+|$)")
 # Our own metadata: a comment holding nothing but known keys.
 _META = re.compile(r"[ \t]*<!--((?:\s+(?:id:[\w-]+|since:[\w-]+|src:[\w-]+|sensitive))+)\s*-->", re.I)
 # Any comment naming "sensitive" hides the fact: when an owner's tag is unusual, hiding is the safe reading.
@@ -60,12 +60,22 @@ def without_meta(raw: str) -> str:
     return _META.sub("", raw).replace("\r\n", "\n").rstrip()
 
 
+def without_bullet(text: str) -> str:
+    return _BULLET.sub("", text, count=1)
+
+
 def fact_text(raw: str) -> str:
-    return _BULLET.sub("", without_meta(raw).strip(), count=1).strip()
+    return without_bullet(without_meta(raw).strip()).strip()
 
 
-def same_text(a: str, b: str) -> bool:
-    return " ".join(a.split()).casefold() == " ".join(b.split()).casefold()
+def collapse(text: str) -> str:
+    """The text with each run of whitespace as one space, for hashing."""
+    return " ".join(text.split())
+
+
+def match_key(text: str) -> str:
+    """Equal for two texts that differ only in case and spacing."""
+    return collapse(text).casefold()
 
 
 def _make_fact(section: str, raw: str, start: int, end: int) -> Fact | None:
@@ -74,7 +84,7 @@ def _make_fact(section: str, raw: str, start: int, end: int) -> Fact | None:
         return None
     meta = _META.search(raw)
     keys = dict(part.split(":", 1) for part in meta[1].split() if ":" in part) if meta else {}
-    derived = "h" + hashlib.sha256(" ".join(text.split()).encode()).hexdigest()[:8]
+    derived = "h" + hashlib.sha256(collapse(text).encode()).hexdigest()[:8]
     return Fact(
         section=section,
         id=keys.get("id", derived),
@@ -156,8 +166,7 @@ def profile_hash(text: str) -> str:
     """SHA-256 of the section names, fact texts and sensitive tags. Ids, dates, spacing and Notes are left out."""
     profile = parse(text)
     content = [
-        [name, [[" ".join(fact.text.split()), fact.sensitive] for fact in profile.in_section(name)]]
-        for name in SECTIONS
+        [name, [[collapse(fact.text), fact.sensitive] for fact in profile.in_section(name)]] for name in SECTIONS
     ]
     packed = json.dumps(content, ensure_ascii=False, separators=(",", ":"))
     return hashlib.sha256(packed.encode()).hexdigest()

@@ -48,6 +48,10 @@ def test_facts_are_top_level_lines_of_canonical_sections_only():
     assert len(profile.parse(SAMPLE).facts) == 4
 
 
+def test_only_a_leading_bullet_is_removed():
+    assert facts("## Goals\nShip C++ code - soon\n* a - b\n", "Goals") == ["Ship C++ code - soon", "a - b"]
+
+
 def test_metadata_is_read_and_hidden():
     first, hand, private = profile.parse(SAMPLE).in_section("Identity")
     assert (first.id, first.since, first.sensitive) == ("f3a91c", "2026-01-02", False)
