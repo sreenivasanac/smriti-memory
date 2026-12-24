@@ -48,11 +48,12 @@ _CARDS = [
 _MAX_CARD_DIGITS = 19
 _MAX_PHONE_DIGITS = 15  # with the country code (E.164)
 
+# International phone: "+", then 8 to 15 digits with usual separators.
+_INTERNATIONAL_PHONE = re.compile(r"(?<![\w+])\+[1-9](?:[ ().-]{0,2}[0-9]){7,14}(?![0-9])")
 _CONTACT_RULES = [
     # Email. "git@host" is an SSH remote, not a person.
     re.compile(r"(?<![\w.+-])(?!git@)[\w.+-]{1,64}@(?:[\w-]{1,63}\.){1,8}[A-Za-z]{2,}"),
-    # International phone: "+", then 8 to 15 digits with usual separators.
-    re.compile(r"(?<![\w+])\+[1-9](?:[ ().-]{0,2}[0-9]){7,14}(?![0-9])"),
+    _INTERNATIONAL_PHONE,
     # North American phone, with one separator used throughout and an optional leading 1.
     re.compile(r"(?<![\w.,-])(?:1[ .-]?)?(?:\([0-9]{3}\)[ -]?[0-9]{3}[ .-]|[0-9]{3}([ .-])[0-9]{3}\1)[0-9]{4}(?![\w-])"),
     # US Social Security number.
@@ -82,6 +83,8 @@ def _is_card(digits: str) -> bool:
 
 def _card_spans(text: str) -> Iterator[tuple[int, int]]:
     """Try every digit group as the start, so "order 12 4111 1111 ..." is still caught."""
+    # Only what the phone rule matches is spared, so digits are always either removed here or tagged sensitive there.
+    phones = {match.start() + 1 for match in _INTERNATIONAL_PHONE.finditer(text)}
     for run in _DIGIT_GROUPS.finditer(text):
         groups = [(m.start() + run.start(), m.end() + run.start()) for m in re.finditer(r"[0-9]+", run[0])]
         for first, (start, _) in enumerate(groups):
@@ -90,8 +93,8 @@ def _card_spans(text: str) -> Iterator[tuple[int, int]]:
                 digits += text[group_start:end]
                 if len(digits) > _MAX_CARD_DIGITS:
                     break
-                if text[start - 1 : start] == "+" and len(digits) <= _MAX_PHONE_DIGITS:
-                    continue  # an international phone number: a contact detail, not a secret
+                if start in phones and len(digits) <= _MAX_PHONE_DIGITS:
+                    continue
                 if _is_card(digits):
                     yield start, end
 
