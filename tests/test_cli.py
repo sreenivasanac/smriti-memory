@@ -27,6 +27,12 @@ def test_seed_reads_standard_input(home, monkeypatch):
     assert "- Ship the example" in (home / "profile.md").read_text()
 
 
+def test_seed_accepts_a_byte_order_mark(home, tmp_path):
+    draft = tmp_path / "draft.md"
+    draft.write_bytes(b"\xef\xbb\xbf" + DRAFT.encode())
+    assert main(["seed", str(draft)]) == 0
+
+
 def test_errors_exit_1_on_stderr(tmp_path, capsys):
     bad = tmp_path / "bad.md"
     bad.write_bytes(b"\xff\xfe")

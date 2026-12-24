@@ -12,8 +12,17 @@ from smriti_memory import privacy
 
 ROOT = Path(__file__).parent.parent
 HOME_PATH = re.compile(r"/(?:Users|home)/[A-Za-z][\w.-]*")
-EMAIL = re.compile(r"[\w.+-]+@(?!example\.com\b)[\w-]+\.[A-Za-z]{2,}")
+EMAIL = re.compile(r"[\w.+-]+@((?:[\w-]+\.)+[A-Za-z]{2,})")
 ALLOWED_EMAILS = {"git@github.com"}
+
+
+def has_personal_email(line: str) -> bool:
+    return any(m[1] != "example.com" and m[0] not in ALLOWED_EMAILS for m in EMAIL.finditer(line))
+
+
+def test_only_the_reserved_domain_is_exempt():
+    assert not has_personal_email("a@example.com, git@github.com")
+    assert has_personal_email("a@" + "example.com.org")
 
 
 def test_no_personal_data_in_tracked_files():
@@ -28,7 +37,7 @@ def test_no_personal_data_in_tracked_files():
             continue
         text = (ROOT / name).read_text("utf-8")
         for number, line in enumerate(text.split("\n"), 1):
-            if HOME_PATH.search(line) or set(EMAIL.findall(line)) - ALLOWED_EMAILS:
+            if HOME_PATH.search(line) or has_personal_email(line):
                 problems.append(f"{name}:{number}: home path or email")
         for found in privacy.find_secrets(text):
             if not (name.startswith("tests/") and found.rule == "card-number"):  # published test card numbers
