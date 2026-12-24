@@ -85,7 +85,7 @@ def _card_spans(text: str) -> Iterator[tuple[int, int]]:
         groups = [(m.start() + run.start(), m.end() + run.start()) for m in re.finditer(r"[0-9]+", run[0])]
         for first, (start, _) in enumerate(groups):
             digits = ""
-            for group_start, end in groups[first:]:
+            for group_start, end in groups[first : first + _MAX_CARD_DIGITS]:
                 digits += text[group_start:end]
                 if len(digits) > _MAX_CARD_DIGITS:
                     break

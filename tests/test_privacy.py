@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
@@ -104,6 +106,12 @@ def test_contact_details_are_sensitive(text):
 )
 def test_ordinary_numbers_are_not_contact_details(text):
     assert not privacy.has_contact_details(text)
+
+
+def test_long_runs_of_digit_groups_stay_fast():
+    started = time.perf_counter()
+    assert privacy.find_secrets("1 " * 100_000) == []
+    assert time.perf_counter() - started < 5  # under 1 s; copying the rest of the run for each group took 10 s
 
 
 @given(st.text())

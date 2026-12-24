@@ -60,7 +60,7 @@ def memory_read(
 @server.tool(
     title="Write memory",
     annotations=ToolAnnotations(
-        read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False
+        read_only_hint=False, destructive_hint=True, idempotent_hint=False, open_world_hint=False
     ),
 )
 def memory_write(

@@ -110,6 +110,16 @@ def test_two_lines_with_one_id_are_both_retired_and_both_kept_in_history(memory)
     assert "- A <!--" in history and "- B <!--" in history
 
 
+def test_a_write_that_would_make_the_profile_unreadable_is_refused(memory, monkeypatch):
+    old = store.write_fact("One", "Goals").active_lines[0].id
+    before = [(memory / name).read_bytes() for name in ("profile.md", "history.md")]
+    monkeypatch.setattr(config, "MAX_PROFILE_BYTES", len(before[0]) + 50)
+    with pytest.raises(SmritiError, match="Nothing saved"):
+        store.write_fact("x" * 100, "Goals", supersedes=[old])
+    assert [(memory / name).read_bytes() for name in ("profile.md", "history.md")] == before
+    assert store.write_fact("Two", "Goals", supersedes=[old]).status == "written"
+
+
 def test_hand_typed_line_can_be_superseded(memory):
     put(memory, "## Goals\n- Mine\n  more\n\n## Notes\nx")
     asked = store.write_fact("New", "Goals")
@@ -216,6 +226,14 @@ def test_secret_typed_by_hand_is_not_copied_to_history(memory):
     assert FAKE_KEY.encode() not in everything_on_disk(memory)
 
 
+@pytest.mark.parametrize("key", ["id", "since"])
+def test_secret_in_the_metadata_is_hidden_too(memory, key):
+    put(memory, f"## Goals\n- a <!-- {key}:{FAKE_KEY} -->\n")
+    asked = store.write_fact("b", "Goals")
+    store.write_fact("b", "Goals", supersedes=[asked.active_lines[0].id])
+    assert FAKE_KEY not in repr(asked) + (memory / "history.md").read_text()
+
+
 def test_sensitive_facts_are_withheld_unless_asked_for(memory):
     store.write_fact("Has a hidden plan", "Goals", sensitive=True)
     shown = store.write_fact("Open plan", "Goals", keep_both=True)
@@ -317,8 +335,10 @@ def test_crash_between_history_and_profile_does_not_repeat_history(memory, monke
         store.write_fact("Two", "Goals", supersedes=[old])
     monkeypatch.setattr(os, "replace", real)
     assert "- One" in (memory / "profile.md").read_text()
-    store.write_fact("Two", "Goals", supersedes=[old])
-    assert (memory / "history.md").read_text().count("- One ") == 1
+    new = store.write_fact("Two", "Goals", supersedes=[old]).active_lines[0].id
+    history = (memory / "history.md").read_text()
+    assert history.count("- One ") == 1
+    assert re.findall(r" by:(\S+)", history) == [new]
 
 
 def _write_five(worker):

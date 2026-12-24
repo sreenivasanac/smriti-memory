@@ -16,8 +16,9 @@ from .config import NOTES, SECTIONS
 
 _HEADING = re.compile(r" {0,3}##[ \t]+(.+?)[ \t]*#*[ \t]*")
 _BULLET = re.compile(r"^[-*+](?:\s+|$)")
-# Our own metadata: a comment holding nothing but known keys.
-_META = re.compile(r"[ \t]*<!--((?:\s+(?:id:[\w-]+|since:[\w-]+|src:[\w-]+|sensitive))+)\s*-->", re.I)
+# Our own metadata: a comment holding nothing but known keys. Values are short, so none can be a secret: a longer one
+# stays part of the text, where redaction sees it.
+_META = re.compile(r"[ \t]*<!--((?:\s+(?:(?:id|since|src):[\w-]{1,12}|sensitive))+)\s*-->", re.I)
 # Any comment naming "sensitive" hides the fact: when an owner's tag is unusual, hiding is the safe reading.
 SENSITIVE_TAG = re.compile(r"<!--[^>]*\bsensitive\b[^>]*-->", re.I)
 _CANONICAL = {name.lower(): name for name in (*SECTIONS, NOTES)}

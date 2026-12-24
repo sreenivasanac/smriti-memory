@@ -46,6 +46,7 @@ def test_tool_schemas_and_annotations():
     for name, read_only in (("memory_read", True), ("memory_write", False), ("memory_list", True)):
         assert tools[name].annotations.read_only_hint is read_only
         assert tools[name].output_schema["type"] == "object"
+    assert tools["memory_write"].annotations.destructive_hint is True  # it can move facts out of the profile
     for name in ("memory_read", "memory_write"):
         assert {"path", "profile_hash", "tokens_estimate", "warnings"} <= set(tools[name].output_schema["properties"])
 

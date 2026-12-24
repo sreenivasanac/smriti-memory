@@ -5,6 +5,7 @@ from __future__ import annotations
 import fcntl
 import hashlib
 import os
+import re
 import secrets
 import tempfile
 import time
@@ -268,9 +269,12 @@ def _apply(home: Path, decide: Callable[[str], _Change | None]) -> tuple[str, bo
                 break
         else:
             raise SmritiError("profile.md keeps changing in another program. Nothing saved; try again.")
+        data = change.text.encode()
+        if len(data) > config.MAX_PROFILE_BYTES:
+            raise SmritiError(f"{path} would grow past {config.MAX_PROFILE_BYTES} bytes. Nothing saved.")
         if change.retired:
             _append_history(home, change.retired)
-        _atomic_write(path, change.text.encode())
+        _atomic_write(path, data)
         warnings = _commit(home, change.message)
         return change.text, not warnings, warnings
 
@@ -285,8 +289,11 @@ def _append_history(home: Path, entries: list[str]) -> None:
     if text and not text.endswith("\n"):
         text += "\n"
     for entry in entries:
-        # Up to "by:" an entry says which fact was retired and when. It is already there after a crash and a retry.
-        if entry.rpartition(" by:")[0] not in text:
+        # Up to "by:" an entry says which fact was retired and when. After a crash and a retry it is already there,
+        # naming a replacement that was never saved, so it is updated in place.
+        retired = re.escape(entry.rpartition(" by:")[0]) + r" by:[\w-]+ -->"
+        text, found = re.subn(retired, lambda _, entry=entry: entry, text)
+        if not found:
             text += entry + "\n"
     _atomic_write(home / HISTORY_FILE, text.encode("utf-8", "surrogateescape"))
 
